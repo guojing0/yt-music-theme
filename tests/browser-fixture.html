@@ -1,0 +1,147 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<title>Appearance and player integration fixture</title>
+<style>
+  body { margin: 0; font: 16px sans-serif; }
+  ytmusic-app, ytmusic-app-layout { display: block; --ytmusic-player-bar-height: 72px; }
+  ytmusic-app { background: var(--ytmusic-background, #030303); color: var(--ytmusic-text-primary, white); }
+  #content { padding: 24px; min-height: 400px; }
+  ytmusic-player-page { display: block; position: fixed; inset: 60px 30px 72px; background: #777; }
+  ytmusic-player { display: block; visibility: visible; }
+  ytmusic-player video { width: 240px; visibility: visible; }
+  ytmusic-player-bar { display: block; position: fixed; bottom: 0; height: 72px; width: 100%; background: var(--ytmusic-player-bar-background, #222); }
+  #player-bar-background { background: var(--ytmusic-player-bar-background, #222); }
+  ytmusic-player-bar .byline a { --yt-endpoint-color: rgba(255, 255, 255, .7); color: var(--yt-endpoint-color); }
+  .ytSpecButtonShapeNextMono.ytSpecButtonShapeNextTonal { color: #f1f1f1; background: #222; }
+  ytmusic-app-layout:not([player-page-open]) ytmusic-player-page { inset: auto 30px 90px auto; width: 260px; height: 150px; }
+  ytmusic-app-layout[player-page-open] #content { visibility: hidden; }
+</style>
+<ytmusic-app>
+  <ytmusic-app-layout player-visible player-page-open player-ui-state="PLAYER_PAGE_OPEN">
+    <div id="content" slot="content">Browsing content</div>
+    <ytmusic-guide-renderer>
+      <button class="ytSpecButtonShapeNextMono ytSpecButtonShapeNextTonal">New Playlist</button>
+    </ytmusic-guide-renderer>
+    <ytmusic-player-page>
+      <div id="main-panel">
+        <div id="av-id">Song / Video</div>
+        <ytmusic-player><video muted autoplay playsinline></video></ytmusic-player>
+      </div>
+      <div id="side-panel"><button>Up next</button></div>
+    </ytmusic-player-page>
+    <ytmusic-player-bar>
+      <span class="byline"><a href="#artist">Artist</a> • <a href="#album">Album</a></span>
+      <button id="play-pause">Play / pause</button>
+      <span class="toggle-player-page-button"><button>Expand / collapse native panel</button></span>
+    </ytmusic-player-bar>
+    <div id="player-bar-background" class="ytmusic-app-layout"></div>
+  </ytmusic-app-layout>
+</ytmusic-app>
+<script>
+  // These stand-ins test script behavior independently of a userscript manager.
+  // Actual Violentmonkey storage and injection need a separate installation check.
+  window.fixture = { commands: {}, listeners: {}, nativeToggles: 0 };
+  window.GM_getValue = (key, fallback) => JSON.parse(sessionStorage.getItem(key) || 'null') ?? fallback;
+  window.GM_setValue = (key, value) => sessionStorage.setItem(key, JSON.stringify(value));
+  window.GM_registerMenuCommand = (label, callback) => fixture.commands[label] = callback;
+  window.GM_addValueChangeListener = (key, callback) => fixture.listeners[key] = callback;
+  const layout = document.querySelector('ytmusic-app-layout');
+  document.querySelector('.toggle-player-page-button button').onclick = () => {
+    fixture.nativeToggles++;
+    const open = layout.toggleAttribute('player-page-open');
+    layout.setAttribute('player-ui-state', open ? 'PLAYER_PAGE_OPEN' : 'MINIPLAYER');
+  };
+  fixture.startMedia = async () => {
+    const canvas = document.createElement('canvas');
+    canvas.width = canvas.height = 100;
+    const context = canvas.getContext('2d');
+    let count = 0;
+    fixture.timer = setInterval(() => {
+      context.fillStyle = count++ % 2 ? '#3377cc' : '#33aa77';
+      context.fillRect(0, 0, 100, 100);
+    }, 30);
+    fixture.video = document.querySelector('video');
+    fixture.stream = canvas.captureStream(20);
+    fixture.video.srcObject = fixture.stream;
+    await fixture.video.play();
+  };
+  fixture.run = async () => {
+    const results = [];
+    const assert = (condition, name) => {
+      if (!condition) throw new Error(name);
+      results.push(name);
+    };
+    const wait = () => new Promise(resolve => setTimeout(resolve, 250));
+    const root = document.documentElement;
+    const select = document.getElementById('ytmap-appearance');
+    const button = document.getElementById('ytmap-player-toggle');
+    const visible = selector => getComputedStyle(document.querySelector(selector)).visibility === 'visible';
+    const artist = document.querySelector('ytmusic-player-bar .byline a');
+    const playlist = document.querySelector('ytmusic-guide-renderer button');
+    const controlsBottom = () => getComputedStyle(document.getElementById('ytmap-controls')).bottom;
+    const choose = value => { select.value = value; select.dispatchEvent(new Event('change')); };
+    choose('light');
+    assert(root.dataset.ytmapTheme === 'light', 'Light choice applies');
+    assert(GM_getValue('appearance') === 'light', 'Light choice is saved');
+    assert(getComputedStyle(document.querySelector('ytmusic-app')).backgroundColor === 'rgb(255, 255, 255)', 'Light surface is white');
+    assert(getComputedStyle(artist).color === 'rgb(96, 96, 96)', 'Light theme gives player metadata links a readable color');
+    assert(getComputedStyle(playlist).color === 'rgb(15, 15, 15)' &&
+      getComputedStyle(playlist).backgroundColor === 'rgb(238, 238, 238)', 'Light theme gives New Playlist a readable label and background');
+    choose('dark');
+    assert(root.dataset.ytmapTheme === 'dark', 'Dark choice applies');
+    assert(getComputedStyle(document.querySelector('ytmusic-app')).backgroundColor === 'rgb(3, 3, 3)', 'Dark restores native surface');
+    assert(getComputedStyle(artist).color === 'rgba(255, 255, 255, 0.7)' &&
+      getComputedStyle(playlist).color === 'rgb(241, 241, 241)', 'Dark restores native link and button colors');
+    choose('system');
+    assert(root.dataset.ytmapTheme === (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light'), 'Device mode resolves');
+    fixture.listeners.appearance('appearance', 'system', 'light', true);
+    assert(select.value === 'light' && root.dataset.ytmapTheme === 'light', 'Remote preference synchronizes controls');
+    await fixture.startMedia();
+    const initialBottom = controlsBottom();
+    for (const mode of ['cover', 'video']) {
+      document.querySelector('ytmusic-player').toggleAttribute('video-mode', mode === 'video');
+      const media = fixture.video;
+      await wait();
+      const before = media.currentTime;
+      button.click();
+      await wait();
+      assert(root.hasAttribute('data-ytmap-player-hidden'), `${mode}: hidden state applies`);
+      assert(!visible('video') && !visible('#av-id'), `${mode}: center media and its mode switch are hidden`);
+      assert(visible('ytmusic-player-bar') && visible('#player-bar-background') && visible('#play-pause') &&
+        getComputedStyle(document.getElementById('play-pause')).pointerEvents === 'auto', `${mode}: playback bar remains visible and interactive`);
+      assert(visible('#side-panel button') && layout.hasAttribute('player-page-open'), `${mode}: queue remains visible and the player page stays open`);
+      assert(controlsBottom() === initialBottom && parseInt(initialBottom, 10) > 72, `${mode}: userscript controls stay above the bar`);
+      assert(!media.paused && media.currentTime > before, `${mode}: playback advances while hidden`);
+      assert(document.querySelector('video') === media, `${mode}: media node is preserved`);
+      assert(button.textContent === 'Reopen player' && !button.disabled, `${mode}: recovery control remains usable`);
+      button.click();
+      await wait();
+      assert(!root.hasAttribute('data-ytmap-player-hidden') && visible('video') && layout.hasAttribute('player-page-open'), `${mode}: center media restores in place`);
+      assert(!media.paused && media.currentTime > before, `${mode}: reopening preserves playback`);
+    }
+    assert(fixture.nativeToggles === 0, 'Userscript does not invoke the native page toggle');
+    // The native bar can change pages while the center media is hidden.
+    button.click();
+    document.querySelector('.toggle-player-page-button button').click();
+    await wait();
+    const replacement = document.createElement('ytmusic-player');
+    document.querySelector('#main-panel').append(replacement);
+    assert(getComputedStyle(replacement).visibility === 'hidden', 'Dynamically inserted player stays hidden');
+    assert(visible('#content') && visible('ytmusic-player-bar'), 'Browsing and playback controls remain accessible after native collapse');
+    button.click();
+    await wait();
+    assert(!layout.hasAttribute('player-page-open') && getComputedStyle(replacement).visibility === 'visible', 'Reopen preserves the current native page state');
+    const originalControls = document.getElementById('ytmap-controls');
+    originalControls.remove();
+    await wait();
+    assert(document.getElementById('ytmap-controls') === originalControls, 'Recovery controls survive DOM replacement');
+    choose('light');
+    fixture.video.pause();
+    fixture.stream.getTracks().forEach(track => track.stop());
+    clearInterval(fixture.timer);
+    return { passed: results.length, results, themeSavedForReload: GM_getValue('appearance') };
+  };
+</script>
+<script src="../youtube-music-appearance-player.user.js"></script>
+</html>
