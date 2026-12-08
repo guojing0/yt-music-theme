@@ -18,20 +18,6 @@ On YouTube Music, it allows you to:
 
 [![YouTube Music demo 2](demo/yt-music-2.png)](demo/yt-music-2.png)
 
-## Usage
-
-| Action | On-page control | Keyboard shortcut | Script menu |
-| --- | --- | --- | --- |
-| Switch appearance | **Appearance** selector (`Use device theme`, `Light`, `Dark`) | `Alt+Shift+T` (cycles modes) | `Appearance: ...` |
-| Hide / reopen player | **Hide player** / **Reopen player** button | `Alt+Shift+P` | `Hide / reopen player (keep playback)` |
-| Move / reset controls | Drag grip (`⋮⋮`) or pill edge; double-click to reset | - | `Reset controls position` |
-
-Notes on behavior:
-- Shortcuts are ignored while typing in search boxes or other text inputs.
-- Appearance preference and moved control position are saved in userscript storage, clamped inside the viewport on resize, and synchronized across tabs.
-- Player visibility is per tab and resets to visible on reload. Switching tracks while hidden keeps the player hidden until you reopen it.
-- Before playback starts, **Hide player** is disabled.
-
 ## Installation
 
 ### From Greasy Fork (Recommended)
@@ -45,6 +31,20 @@ Notes on behavior:
 1. Open Violentmonkey and create a new script (or edit the existing **YouTube Music Appearance and Player** script).
 2. Paste the full contents of [youtube-music-appearance-player.user.js](https://raw.githubusercontent.com/guojing0/yt-music-theme/main/youtube-music-appearance-player.user.js).
 3. Save, ensure the script is enabled, and reload YouTube Music.
+
+## Usage
+
+| Action | On-page control | Keyboard shortcut | Script menu |
+| --- | --- | --- | --- |
+| Switch appearance | **Appearance** selector (`Use device theme`, `Light`, `Dark`) | `Alt+Shift+T` (cycles modes) | `Appearance: ...` |
+| Hide / reopen player | **Hide player** / **Reopen player** button | `Alt+Shift+P` | `Hide / reopen player (keep playback)` |
+| Move / reset controls | Drag grip (`⋮⋮`) or pill edge; double-click to reset | - | `Reset controls position` |
+
+Notes on behavior:
+- Shortcuts are ignored while typing in search boxes or other text inputs.
+- Appearance preference and moved control position are saved in userscript storage, clamped inside the viewport on resize, and synchronized across tabs.
+- Player visibility is per tab and resets to visible on reload. Switching tracks while hidden keeps the player hidden until you reopen it.
+- Before playback starts, **Hide player** is disabled.
 
 ## Privacy and Permissions
 
