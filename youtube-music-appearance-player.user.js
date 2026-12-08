@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         YouTube Music Appearance and Player
 // @namespace    mr-x/yt-music-appearance-player
-// @version      1.1.0
+// @version      1.1.1
 // @description  Choose light, dark, or device appearance and hide the center video or cover while keeping the playback bar visible.
 // @author       Mr. X
 // @license      MIT
@@ -35,8 +35,7 @@
   let status;
   let refreshQueued = false;
 
-  // Keep static white and overlay tokens unchanged: they belong to artwork/video
-  // controls. Changing those would make white icons disappear over dark images.
+  // Keep static and overlay colors by default for artwork and video controls.
   const lightTokens = {
     '--ytmusic-background': '#fff',
     '--ytmusic-brand-background-solid': '#fff',
@@ -177,6 +176,54 @@
     html[data-ytmap-theme="light"] ytmusic-guide-signin-promo-renderer button {
       color: #065fd4 !important; border-color: #ccc !important;
     }
+    /* These components also use overlay tokens for metadata on flat surfaces. */
+    html[data-ytmap-theme="light"] :is(ytmusic-guide-renderer, ytmusic-responsive-list-item-renderer,
+      ytmusic-responsive-header-renderer, ytmusic-detail-header-renderer,
+      ytmusic-description-shelf-renderer, ytmusic-immersive-header-renderer, ytmusic-player-bar) {
+      --ytmusic-overlay-text-secondary: var(--ytmusic-text-secondary);
+      --ytmusic-inline-badge-color: var(--ytmusic-text-secondary);
+    }
+    html[data-ytmap-theme="light"] .index.ytmusic-responsive-list-item-renderer {
+      color: var(--ytmusic-text-secondary);
+    }
+    /* The featured search result keeps its artwork backdrop. Its recommendations
+       use the light surface and the normal list-row colors. */
+    html[data-ytmap-theme="light"] .card-container.ytmusic-card-shelf-renderer {
+      background-color: #202020;
+    }
+    html[data-ytmap-theme="light"] .immersive-background.ytmusic-card-shelf-renderer::before {
+      background-image: linear-gradient(#000c, #000 87%);
+    }
+    html[data-ytmap-theme="light"] .card-content-container.ytmusic-card-shelf-renderer {
+      --ytmusic-text-primary: #f1f1f1;
+      --ytmusic-overlay-text-secondary: #ddd;
+    }
+    html[data-ytmap-theme="light"] .card-content-container.ytmusic-card-shelf-renderer .undercards-container-text {
+      color: var(--ytmusic-overlay-text-secondary);
+    }
+    html[data-ytmap-theme="light"] ytmusic-card-shelf-renderer #undercards
+      ytmusic-message-renderer[render-style="RENDER_STYLE_SIMPLE_HEADER"] .text {
+      color: var(--ytmusic-text-secondary);
+    }
+    /* The artist banner's top padding is the space reserved for the fade. */
+    html[data-ytmap-theme="light"] .image.ytmusic-immersive-header-renderer ~ .content-container-wrapper
+      .gradient-container.ytmusic-immersive-header-renderer {
+      background-image: linear-gradient(transparent,
+        var(--ytmusic-background) var(--ytmusic-immersive-header-gradient-padding-top, 60px));
+    }
+    html[data-ytmap-theme="light"] ytmusic-immersive-header-renderer ytmusic-subscribe-button-renderer {
+      --ytmusic-subscribe-button-color: #b51237;
+      --ytmusic-subscribe-button-outline-color: var(--ytmusic-subscribe-button-color);
+    }
+    html[data-ytmap-theme="light"] ytmusic-immersive-header-renderer ytmusic-subscribe-button-renderer[is-subscribed] {
+      --ytmusic-subscribe-button-color: var(--ytmusic-text-secondary);
+    }
+    html[data-ytmap-theme="light"] .more-button.ytmusic-shelf-renderer
+      :is(.ytSpecButtonShapeNextMono.ytSpecButtonShapeNextOutline,
+      .yt-spec-button-shape-next--mono.yt-spec-button-shape-next--outline) {
+      color: var(--ytmusic-text-primary) !important;
+      border-color: #767676 !important;
+    }
     html[data-ytmap-theme="light"] :is(.subtitle, .third-title).ytmusic-two-row-item-renderer {
       color: #606060 !important;
       --yt-endpoint-color: #606060;
@@ -218,7 +265,9 @@
       color: var(--ytmusic-text-secondary);
     }
     html[data-ytmap-theme="light"] :is(ytmusic-nav-bar, ytmusic-player-bar,
-      ytmusic-popup-container, ytmusic-guide-renderer, ytmusic-responsive-header-renderer)
+      ytmusic-popup-container, ytmusic-guide-renderer, ytmusic-responsive-header-renderer,
+      ytmusic-immersive-header-renderer .actions,
+      ytmusic-search-page ytmusic-message-renderer[render-style="RENDER_STYLE_PANEL"])
       :is(.ytSpecButtonShapeNextMono.ytSpecButtonShapeNextText,
       .yt-spec-button-shape-next--mono.yt-spec-button-shape-next--text) {
       color: #0f0f0f !important;

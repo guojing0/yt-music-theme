@@ -31,13 +31,12 @@ Greasy Fork manages hosted update URLs. Increment `@version` before publishing a
 
 ## Validation
 
-Version 1.1.0 was checked on 2026-12-08.
+Version 1.1.1 was checked on 2026-12-08.
 
 - `node --check youtube-music-appearance-player.user.js` passed.
-- On the live YouTube Music page in Firefox, Hide and Reopen toggled the center video area while keeping the queue and playback bar visible and interactive. Reopening preserved the media element. The artist link and active queue row had readable colors in Light mode.
-- The [browser integration fixture](tests/browser-fixture.html) passed 35 assertions in Firefox. It checked Light and Dark colors, simulated storage and cross-tab sync, playback continuity in cover and video layouts, the bottom bar and queue, and native navigation while the media was hidden.
-
-The live Firefox check used a separate profile and stand-ins for the Violentmonkey APIs. YouTube required sign-in for playback in that profile, so the fixture verified playback continuity with a locally generated video stream.
+- The installed Violentmonkey script was checked on the signed-in YouTube Music search page in Firefox. Result metadata, the explicit badge, related videos, the search disclosure, the featured result, and sidebar playlist bylines were readable in Light mode.
+- Computed colors were checked on live search, artist, and album pages in Firefox. Switching to Dark restored the native search colors.
+- The [browser integration fixture](tests/browser-fixture.html) passed 50 assertions in Firefox. It checked Light and Dark colors, simulated storage and cross-tab sync, playback continuity with a locally generated video stream, the bottom bar and queue, and native navigation while media was hidden.
 
 To rerun the integration test, open `tests/browser-fixture.html` in Firefox and run `await fixture.run()` in the browser console. It loads the exact userscript from this folder with GM stand-ins and creates a muted local video stream for playback assertions.
 

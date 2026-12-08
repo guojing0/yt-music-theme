@@ -4,6 +4,10 @@
 <title>Appearance and player integration fixture</title>
 <style>
   body { margin: 0; font: 16px sans-serif; }
+  html {
+    --ytmusic-overlay-text-secondary: rgba(255, 255, 255, .7);
+    --ytmusic-inline-badge-color: var(--ytmusic-overlay-text-secondary);
+  }
   ytmusic-app, ytmusic-app-layout { display: block; --ytmusic-player-bar-height: 72px; }
   ytmusic-app { background: var(--ytmusic-background, #030303); color: var(--ytmusic-text-primary, white); }
   #content { padding: 24px; min-height: 400px; }
@@ -14,6 +18,27 @@
   #player-bar-background { background: var(--ytmusic-player-bar-background, #222); }
   ytmusic-player-bar .byline a { --yt-endpoint-color: rgba(255, 255, 255, .7); color: var(--yt-endpoint-color); }
   .ytSpecButtonShapeNextMono.ytSpecButtonShapeNextTonal { color: #f1f1f1; background: #222; }
+  .ytSpecButtonShapeNextMono.ytSpecButtonShapeNextText { color: #f1f1f1; }
+  .ytmusic-guide-entry-renderer.subtitle,
+  .flex-column.ytmusic-responsive-list-item-renderer, .fixed-column.ytmusic-responsive-list-item-renderer,
+  .subtitle.ytmusic-responsive-header-renderer, .description.ytmusic-description-shelf-renderer,
+  .monthly-listener.ytmusic-immersive-header-renderer, .subtitle.ytmusic-card-shelf-renderer {
+    color: var(--ytmusic-overlay-text-secondary);
+    --yt-endpoint-color: var(--ytmusic-overlay-text-secondary);
+  }
+  .flex-column.ytmusic-responsive-list-item-renderer a, .subtitle.ytmusic-card-shelf-renderer a {
+    color: var(--yt-endpoint-color);
+  }
+  .index.ytmusic-responsive-list-item-renderer { color: #aaa; }
+  ytmusic-inline-badge-renderer { color: var(--ytmusic-inline-badge-color); }
+  .title.ytmusic-card-shelf-renderer { color: var(--ytmusic-text-primary, white); }
+  ytmusic-message-renderer[render-style="RENDER_STYLE_SIMPLE_HEADER"] .text { color: rgba(255, 255, 255, .7); }
+  .immersive-background.ytmusic-card-shelf-renderer::before {
+    content: ""; background-image: linear-gradient(#0001, #000);
+  }
+  .undercards-container::before {
+    content: ""; background: var(--ytmusic-card-shelf-renderer-undercards-background, #282828);
+  }
   ytmusic-app-layout:not([player-page-open]) ytmusic-player-page { inset: auto 30px 90px auto; width: 260px; height: 150px; }
   ytmusic-app-layout[player-page-open] #content { visibility: hidden; }
 </style>
@@ -22,6 +47,9 @@
     <div id="content" slot="content">Browsing content</div>
     <ytmusic-guide-renderer>
       <button class="ytSpecButtonShapeNextMono ytSpecButtonShapeNextTonal">New Playlist</button>
+      <ytmusic-guide-entry-renderer>
+        <yt-formatted-string id="playlist-owner" class="subtitle ytmusic-guide-entry-renderer">Playlist owner</yt-formatted-string>
+      </ytmusic-guide-entry-renderer>
     </ytmusic-guide-renderer>
     <ytmusic-player-page>
       <div id="main-panel">
@@ -37,6 +65,53 @@
     </ytmusic-player-bar>
     <div id="player-bar-background" class="ytmusic-app-layout"></div>
   </ytmusic-app-layout>
+  <ytmusic-search-page>
+    <ytmusic-message-renderer render-style="RENDER_STYLE_PANEL">
+      <button id="results-info" class="ytSpecButtonShapeNextMono ytSpecButtonShapeNextText">About these results</button>
+    </ytmusic-message-renderer>
+    <ytmusic-card-shelf-renderer>
+      <div class="card-container ytmusic-card-shelf-renderer">
+        <div class="immersive-background ytmusic-card-shelf-renderer"></div>
+        <div class="card-content-container ytmusic-card-shelf-renderer">
+          <yt-formatted-string id="featured-title" class="title ytmusic-card-shelf-renderer">Featured result</yt-formatted-string>
+          <yt-formatted-string class="subtitle ytmusic-card-shelf-renderer"><a id="featured-artist" href="#artist">Artist</a></yt-formatted-string>
+        </div>
+        <div id="undercards" class="undercards-container">
+          <ytmusic-message-renderer render-style="RENDER_STYLE_SIMPLE_HEADER">
+            <yt-formatted-string id="recommendations-title" class="text">More from YouTube</yt-formatted-string>
+          </ytmusic-message-renderer>
+          <ytmusic-responsive-list-item-renderer>
+            <div class="flex-column ytmusic-responsive-list-item-renderer">
+              <a id="related-artist" href="#artist">Related artist</a>
+            </div>
+          </ytmusic-responsive-list-item-renderer>
+        </div>
+      </div>
+    </ytmusic-card-shelf-renderer>
+    <ytmusic-responsive-list-item-renderer>
+      <yt-formatted-string id="track-number" class="index ytmusic-responsive-list-item-renderer">1</yt-formatted-string>
+      <div class="flex-column ytmusic-responsive-list-item-renderer">
+        <ytmusic-inline-badge-renderer id="explicit-badge">E</ytmusic-inline-badge-renderer>
+        <yt-formatted-string><a id="result-artist" href="#artist">Artist</a></yt-formatted-string>
+        <yt-formatted-string id="play-count">513M plays</yt-formatted-string>
+      </div>
+      <yt-formatted-string id="track-duration" class="fixed-column ytmusic-responsive-list-item-renderer">2:47</yt-formatted-string>
+    </ytmusic-responsive-list-item-renderer>
+  </ytmusic-search-page>
+  <ytmusic-responsive-header-renderer>
+    <yt-formatted-string id="album-metadata" class="subtitle ytmusic-responsive-header-renderer">Album • 2024</yt-formatted-string>
+  </ytmusic-responsive-header-renderer>
+  <ytmusic-description-shelf-renderer>
+    <yt-formatted-string id="album-description" class="description ytmusic-description-shelf-renderer">Album description</yt-formatted-string>
+  </ytmusic-description-shelf-renderer>
+  <ytmusic-immersive-header-renderer>
+    <div class="image ytmusic-immersive-header-renderer"></div>
+    <div class="content-container-wrapper">
+      <div class="gradient-container ytmusic-immersive-header-renderer">
+        <yt-formatted-string id="monthly-audience" class="monthly-listener ytmusic-immersive-header-renderer">Monthly audience</yt-formatted-string>
+      </div>
+    </div>
+  </ytmusic-immersive-header-renderer>
 </ytmusic-app>
 <script>
   // These stand-ins test script behavior independently of a userscript manager.
@@ -80,6 +155,7 @@
     const artist = document.querySelector('ytmusic-player-bar .byline a');
     const playlist = document.querySelector('ytmusic-guide-renderer button');
     const controlsBottom = () => getComputedStyle(document.getElementById('ytmap-controls')).bottom;
+    const styleOf = (selector, pseudo) => getComputedStyle(document.querySelector(selector), pseudo);
     const choose = value => { select.value = value; select.dispatchEvent(new Event('change')); };
     choose('light');
     assert(root.dataset.ytmapTheme === 'light', 'Light choice applies');
@@ -88,11 +164,27 @@
     assert(getComputedStyle(artist).color === 'rgb(96, 96, 96)', 'Light theme gives player metadata links a readable color');
     assert(getComputedStyle(playlist).color === 'rgb(15, 15, 15)' &&
       getComputedStyle(playlist).backgroundColor === 'rgb(238, 238, 238)', 'Light theme gives New Playlist a readable label and background');
+    for (const id of ['playlist-owner', 'recommendations-title', 'related-artist', 'result-artist', 'play-count',
+      'explicit-badge', 'track-number', 'track-duration', 'album-metadata', 'album-description', 'monthly-audience']) {
+      assert(styleOf(`#${id}`).color === 'rgb(96, 96, 96)', `Light theme makes ${id} readable on the light surface`);
+    }
+    assert(styleOf('#results-info').color === 'rgb(15, 15, 15)', 'Search disclosure uses the light-theme foreground');
+    assert(styleOf('#featured-title').color === 'rgb(241, 241, 241)' &&
+      styleOf('#featured-artist').color === 'rgb(221, 221, 221)' &&
+      styleOf('.immersive-background', '::before').backgroundImage.includes('rgba(0, 0, 0, 0.8)') &&
+      styleOf('#undercards', '::before').backgroundColor === 'rgb(245, 245, 245)',
+      'Featured artwork uses bright text over a dark fade, alongside light recommendations');
+    assert(styleOf('.gradient-container').backgroundImage.includes('rgb(255, 255, 255) 60px'),
+      'Artist banner fades to white at the start of the text');
     choose('dark');
     assert(root.dataset.ytmapTheme === 'dark', 'Dark choice applies');
     assert(getComputedStyle(document.querySelector('ytmusic-app')).backgroundColor === 'rgb(3, 3, 3)', 'Dark restores native surface');
     assert(getComputedStyle(artist).color === 'rgba(255, 255, 255, 0.7)' &&
       getComputedStyle(playlist).color === 'rgb(241, 241, 241)', 'Dark restores native link and button colors');
+    assert(styleOf('#result-artist').color === 'rgba(255, 255, 255, 0.7)' &&
+      styleOf('#featured-title').color === 'rgb(255, 255, 255)' &&
+      styleOf('#undercards', '::before').backgroundColor === 'rgb(40, 40, 40)',
+      'Dark restores the native search metadata and artwork colors');
     choose('system');
     assert(root.dataset.ytmapTheme === (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light'), 'Device mode resolves');
     fixture.listeners.appearance('appearance', 'system', 'light', true);
@@ -134,7 +226,8 @@
     assert(!layout.hasAttribute('player-page-open') && getComputedStyle(replacement).visibility === 'visible', 'Reopen preserves the current native page state');
     const originalControls = document.getElementById('ytmap-controls');
     originalControls.remove();
-    await wait();
+    // The userscript remounts the controls on the next animation frame.
+    await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
     assert(document.getElementById('ytmap-controls') === originalControls, 'Recovery controls survive DOM replacement');
     choose('light');
     fixture.video.pause();

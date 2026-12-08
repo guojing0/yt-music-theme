@@ -22,3 +22,10 @@
 
 Check theme persistence, device theme changes, navigation, menus, player hide/reopen for covers and videos, playback continuity, keyboard controls, and narrow layouts. Report any unavailable live coverage explicitly.
 
+## Light-theme contrast follow-up
+
+1. Reproduce the reported search and trace the computed foreground and background styles. Inspect the signed-in sidebar and sample nearby artist and album views.
+2. Apply the light secondary text and badge colors where native components use overlay colors for metadata on light surfaces. Include search rows, the sidebar, the playback bar, album headers and descriptions, and track-list columns.
+3. Keep the featured search result's artwork and give its title and controls enough contrast against the gradient. Fix the recommendations heading and search disclosure, and make the artist banner's text readable over the transition to the page.
+4. Verify the same views in Firefox, including the installed script on the signed-in search page. Cover the foreground and background changes in the regression fixture and recheck Dark mode and player behavior.
+
