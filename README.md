@@ -1,45 +1,62 @@
 # YouTube Music Appearance and Player
 
-A self-contained Violentmonkey userscript for `https://music.youtube.com/*`.
+A fast, lightweight userscript for `https://music.youtube.com/*` built for [Violentmonkey](https://violentmonkey.github.io/) (Firefox and Chromium).
 
-- **Appearance:** Light, Dark, or Use device theme. The choice is saved in userscript storage and synchronized between open tabs. Device mode follows system appearance changes.
-- **Hide player:** Hides the video or album cover while playback continues. The bottom playback bar and Up next, Lyrics, Comments, and Related tabs stay available.
-- **Reopen player:** Restores the video or album cover in the current player view without restarting the track.
+- **Light, Dark, and Device Appearance:** Switch between Light mode, YouTube Music's native Dark mode, or **Use device theme** to follow your operating system automatically. Your preference applies at `document-start` (no flash), persists across reloads, and stays synced across open tabs.
+- **Collapse and Reopen the Video / Cover Player:** Hide the video or album cover without pausing or restarting playback. On the player page, the empty video panel collapses out of flow so **Up next**, **Lyrics**, and **Related** expand cleanly into the available space. While browsing, the floating miniplayer stays hidden and the bottom playback bar remains visible and interactive.
+- **On-Page Controls, Shortcuts, and Menu Commands:** Compact, movable bottom-right pill above the playback bar (drag anywhere outside the selector/button to reposition inside the window, double-click to reset), Violentmonkey script menu entries, and keyboard shortcuts.
 
-Controls appear at the bottom right, above the playback bar. They support keyboard navigation. The same actions are available in Violentmonkey's script menu. Before a track is selected, **Hide player** is disabled.
+## Usage
 
-Theme preference persists across reloads. Player visibility is per tab and resets to visible on reload. Selecting another song while hidden leaves the player hidden until you reopen it. Dark mode uses YouTube Music's native styling. Light mode overrides site colors while retaining artwork and dark media overlays.
+| Action | On-page control | Keyboard shortcut | Script menu |
+| --- | --- | --- | --- |
+| Switch appearance | **Appearance** selector (`Use device theme`, `Light`, `Dark`) | `Alt+Shift+T` (cycles modes) | `Appearance: ...` |
+| Hide / reopen player | **Hide player** / **Reopen player** button | `Alt+Shift+P` | `Hide / reopen player (keep playback)` |
+| Move / reset controls | Drag grip (`⋮⋮`) or pill edge; double-click to reset | - | `Reset controls position` |
 
-## Install in Firefox
+Notes on behavior:
+- Shortcuts are ignored while typing in search boxes or other text inputs.
+- Appearance preference and moved control position are saved in userscript storage, clamped inside the viewport on resize, and synchronized across tabs.
+- Player visibility is per tab and resets to visible on reload. Switching tracks while hidden keeps the player hidden until you reopen it.
+- Before playback starts, **Hide player** is disabled.
 
-1. Open Violentmonkey and edit the existing **YouTube Music Appearance and Player** script, or choose **Create a new script** for a first installation.
-2. Replace the editor contents with the complete contents of [youtube-music-appearance-player.user.js](youtube-music-appearance-player.user.js), including its metadata block.
-3. Save the script and ensure it is enabled.
-4. Reload any open YouTube Music tabs.
+## Installation
 
-No build step, external JavaScript libraries, remote executable code, or additional network permissions are required. The light logo uses YouTube Music's own logo asset. The script stores only the appearance preference and makes no analytics requests.
+### From Greasy Fork (Recommended)
+1. Install [Violentmonkey](https://violentmonkey.github.io/) in Firefox (or another compatible userscript manager).
+2. Open the script page on [Greasy Fork](https://greasyfork.org/en/scripts/609763-youtube-music-appearance-and-player) and click **Install this script**.
+3. Reload any open YouTube Music tabs.
 
-## Publish on Greasy Fork
+### Manual Install from GitHub
+1. Open Violentmonkey and create a new script (or edit the existing **YouTube Music Appearance and Player** script).
+2. Paste the full contents of [youtube-music-appearance-player.user.js](https://raw.githubusercontent.com/guojing0/yt-music-theme/main/youtube-music-appearance-player.user.js).
+3. Save, ensure the script is enabled, and reload YouTube Music.
 
-Sign in to [Greasy Fork](https://greasyfork.org/) and choose **Post a script**. Upload the `.user.js` file or paste its complete contents into the code field. Use English as the script language. The metadata includes a name, namespace, version, description, author, match rule, explicit grants, and MIT license.
+## Performance and Architecture (v2.1.0)
 
-Suggested description
+Version 2.x shrinks the script dramatically compared to v1.1.1 (422 lines) while eliminating major runtime overhead and adding movable controls:
 
-> Add Light, Dark, and Use device theme to YouTube Music. Remember your appearance choice across visits. Hide the center video or album cover while keeping the playback bar and queue available, then restore the media without restarting your track. Includes keyboard-accessible on-page controls and Violentmonkey menu commands.
+- **Zero subtree DOM observation:** Replaces full-body `subtree: true` `MutationObserver` scanning with a direct-child observer on `document.body` and an attribute-only observer (`player-ui-state`, `player-visible`) on the cached `ytmusic-app-layout` node.
+- **Zero universal CSS selectors:** Removes `*` descendant selectors when hiding the player, avoiding per-element style checks across the page.
+- **Primitive-level theming:** Toggles YouTube Music's native `html[dark]` attribute (unlocking 210 built-in `--yt-sys-*` light tokens) and flips base `--ytmusic-*` color primitives on `:root` once instead of duplicating 94 `!important` overrides across four ancestor elements, while preserving artwork and dark media overlays.
+- **Movable floating controls:** Pointer-capture dragging keeps movement smooth across fast cursor sweeps, clamps strictly within the window on drag and resize, persists coordinates across reloads and tabs, and resets on double-click or via the script menu.
+- **Trusted Types safe and zero dependencies:** Uses native DOM APIs only (`createElement`, `textContent`, `append`), requires no build step or external libraries, and makes no network or analytics requests.
 
-Greasy Fork manages hosted update URLs. Increment `@version` before publishing a changed release. See [Greasy Fork metadata](https://greasyfork.org/en/help/meta-keys) and [script rules](https://greasyfork.org/en/help/code-rules). The userscript APIs follow [Violentmonkey's documentation](https://violentmonkey.github.io/api/gm/).
+## Privacy and Permissions
 
-## Validation
+- `@grant GM_getValue`, `GM_setValue`, `GM_addValueChangeListener`: store and synchronize only the `appearance` setting (`system`, `light`, or `dark`) and optional `pos` coordinates for the floating pill.
+- `@grant GM_registerMenuCommand`: expose theme, player, and position-reset actions in Violentmonkey's menu.
+- Runs only on `https://music.youtube.com/*` (`@noframes`). No external network access, tracking, or remote code.
 
-Version 1.1.1 was checked on 2026-12-08.
+## Verification
+
+Version 2.1.0 was validated on 2026-12-08:
 
 - `node --check youtube-music-appearance-player.user.js` passed.
-- The installed Violentmonkey script was checked on the signed-in YouTube Music search page in Firefox. Result metadata, the explicit badge, related videos, the search disclosure, the featured result, and sidebar playlist bylines were readable in Light mode.
-- Computed colors were checked on live search, artist, and album pages in Firefox. Switching to Dark restored the native search colors.
-- The [browser integration fixture](tests/browser-fixture.html) passed 50 assertions in Firefox. It checked Light and Dark colors, simulated storage and cross-tab sync, playback continuity with a locally generated video stream, the bottom bar and queue, and native navigation while media was hidden.
+- The [browser integration fixture](https://github.com/guojing0/yt-music-theme/blob/main/tests/browser-fixture.html) passed all 61 assertions, covering Light/Dark/Device theming, `html[dark]` toggling, cross-tab storage sync, uninterrupted playback with a live video stream, collapsed `#main-panel` and expanded `#side-panel` layout, miniplayer/native collapse compatibility, DOM replacement recovery, `Alt+Shift+T` / `Alt+Shift+P` keyboard shortcuts, and pointer dragging with viewport clamping and double-click reset.
 
-To rerun the integration test, open `tests/browser-fixture.html` in Firefox and run `await fixture.run()` in the browser console. It loads the exact userscript from this folder with GM stand-ins and creates a muted local video stream for playback assertions.
+To rerun the integration test locally, serve the repository root over HTTP and open `tests/browser-fixture.html?autorun=1` (or open `tests/browser-fixture.html` and run `await fixture.run()` in the browser console).
 
 ## License
 
-[MIT](LICENSE), copyright 2026 Mr. X.
+MIT License, copyright 2026 Mr. X.

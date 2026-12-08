@@ -159,6 +159,7 @@
     const choose = value => { select.value = value; select.dispatchEvent(new Event('change')); };
     choose('light');
     assert(root.dataset.ytmapTheme === 'light', 'Light choice applies');
+    assert(!root.hasAttribute('dark'), 'Light mode removes html[dark] for native light tokens');
     assert(GM_getValue('appearance') === 'light', 'Light choice is saved');
     assert(getComputedStyle(document.querySelector('ytmusic-app')).backgroundColor === 'rgb(255, 255, 255)', 'Light surface is white');
     assert(getComputedStyle(artist).color === 'rgb(96, 96, 96)', 'Light theme gives player metadata links a readable color');
@@ -178,6 +179,7 @@
       'Artist banner fades to white at the start of the text');
     choose('dark');
     assert(root.dataset.ytmapTheme === 'dark', 'Dark choice applies');
+    assert(root.getAttribute('dark') === 'true', 'Dark mode restores html[dark="true"]');
     assert(getComputedStyle(document.querySelector('ytmusic-app')).backgroundColor === 'rgb(3, 3, 3)', 'Dark restores native surface');
     assert(getComputedStyle(artist).color === 'rgba(255, 255, 255, 0.7)' &&
       getComputedStyle(playlist).color === 'rgb(241, 241, 241)', 'Dark restores native link and button colors');
@@ -200,6 +202,9 @@
       await wait();
       assert(root.hasAttribute('data-ytmap-player-hidden'), `${mode}: hidden state applies`);
       assert(!visible('video') && !visible('#av-id'), `${mode}: center media and its mode switch are hidden`);
+      assert(document.getElementById('main-panel').getBoundingClientRect().width <= 1 &&
+        getComputedStyle(document.getElementById('side-panel')).maxWidth === '880px',
+        `${mode}: main panel collapses out of flow and side panel expands cleanly`);
       assert(visible('ytmusic-player-bar') && visible('#player-bar-background') && visible('#play-pause') &&
         getComputedStyle(document.getElementById('play-pause')).pointerEvents === 'auto', `${mode}: playback bar remains visible and interactive`);
       assert(visible('#side-panel button') && layout.hasAttribute('player-page-open'), `${mode}: queue remains visible and the player page stays open`);
@@ -229,12 +234,49 @@
     // The userscript remounts the controls on the next animation frame.
     await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
     assert(document.getElementById('ytmap-controls') === originalControls, 'Recovery controls survive DOM replacement');
+    choose('system');
+    dispatchEvent(new KeyboardEvent('keydown', { key: 't', altKey: true, shiftKey: true, bubbles: true }));
+    assert(select.value === 'light' && root.dataset.ytmapTheme === 'light', 'Alt+Shift+T cycles appearance');
+    dispatchEvent(new KeyboardEvent('keydown', { key: 'p', altKey: true, shiftKey: true, bubbles: true }));
+    assert(root.hasAttribute('data-ytmap-player-hidden'), 'Alt+Shift+P hides player');
+    dispatchEvent(new KeyboardEvent('keydown', { key: 'p', altKey: true, shiftKey: true, bubbles: true }));
+    assert(!root.hasAttribute('data-ytmap-player-hidden'), 'Alt+Shift+P reopens player');
+    const grip = document.querySelector('#ytmap-controls .ytmap-grip');
+    const rect0 = originalControls.getBoundingClientRect();
+    grip.dispatchEvent(new PointerEvent('pointerdown', { button: 0, pointerId: 1, clientX: rect0.left + 8, clientY: rect0.top + 8, bubbles: true }));
+    originalControls.dispatchEvent(new PointerEvent('pointermove', { pointerId: 1, clientX: 120, clientY: 100, bubbles: true }));
+    originalControls.dispatchEvent(new PointerEvent('pointerup', { pointerId: 1, clientX: 120, clientY: 100, bubbles: true }));
+    assert(originalControls.hasAttribute('data-moved') && Math.abs(originalControls.getBoundingClientRect().left - 112) <= 2 &&
+      Math.abs(originalControls.getBoundingClientRect().top - 92) <= 2, 'Dragging moves controls to cursor position');
+    assert(GM_getValue('pos')?.x === 112 && GM_getValue('pos')?.y === 92, 'Moved controls position is persisted');
+    grip.dispatchEvent(new PointerEvent('pointerdown', { button: 0, pointerId: 2, clientX: 120, clientY: 100, bubbles: true }));
+    originalControls.dispatchEvent(new PointerEvent('pointermove', { pointerId: 2, clientX: -500, clientY: 99999, bubbles: true }));
+    originalControls.dispatchEvent(new PointerEvent('pointerup', { pointerId: 2, clientX: -500, clientY: 99999, bubbles: true }));
+    const clamped = originalControls.getBoundingClientRect();
+    assert(clamped.left >= 8 && clamped.bottom <= innerHeight - 7, 'Dragging clamps controls inside viewport bounds');
+    grip.dispatchEvent(new MouseEvent('dblclick', { bubbles: true }));
+    assert(!originalControls.hasAttribute('data-moved') && GM_getValue('pos', null) === null, 'Double-clicking grip resets controls position');
     choose('light');
     fixture.video.pause();
     fixture.stream.getTracks().forEach(track => track.stop());
     clearInterval(fixture.timer);
     return { passed: results.length, results, themeSavedForReload: GM_getValue('appearance') };
   };
+  if (location.search.includes('autorun=1')) {
+    addEventListener('load', async () => {
+      const out = document.createElement('pre');
+      out.id = 'fixture-output';
+      out.style.cssText = 'position:fixed;top:8px;left:8px;z-index:99999;background:#111;color:#0f0;padding:12px;max-height:80vh;overflow:auto;font:12px monospace;';
+      document.body.append(out);
+      try {
+        const res = await fixture.run();
+        out.textContent = `PASS (${res.passed} assertions)\n` + res.results.join('\n');
+      } catch (err) {
+        out.style.color = '#f55';
+        out.textContent = `FAIL: ${err.message}\n${err.stack || ''}`;
+      }
+    });
+  }
 </script>
 <script src="../youtube-music-appearance-player.user.js"></script>
 </html>

@@ -1,10 +1,13 @@
 // ==UserScript==
 // @name         YouTube Music Appearance and Player
 // @namespace    mr-x/yt-music-appearance-player
-// @version      1.1.1
-// @description  Choose light, dark, or device appearance and hide the center video or cover while keeping the playback bar visible.
+// @version      2.1.0
+// @description  Switch YouTube Music between Light, Dark, and Device themes, and collapse the video or cover player while keeping the playback bar and queue active.
 // @author       Mr. X
 // @license      MIT
+// @homepageURL  https://github.com/guojing0/yt-music-theme
+// @supportURL   https://github.com/guojing0/yt-music-theme/issues
+// @icon         https://music.youtube.com/img/favicon_144.png
 // @match        https://music.youtube.com/*
 // @run-at       document-start
 // @inject-into  content
@@ -22,401 +25,234 @@
   if (root.hasAttribute('data-ytmap-installed')) return;
   root.setAttribute('data-ytmap-installed', '');
 
-  const themeKey = 'appearance';
-  const themes = ['system', 'light', 'dark'];
-  const deviceTheme = matchMedia('(prefers-color-scheme: dark)');
-  const validTheme = value => themes.includes(value) ? value : 'system';
-  let preference = validTheme(GM_getValue(themeKey, 'system'));
-  // Visibility is deliberately per-tab. A new tab/reload starts with a usable player.
-  let playerHidden = false;
-  let controls;
-  let appearance;
-  let playerButton;
-  let status;
-  let refreshQueued = false;
+  const THEME_KEY = 'appearance';
+  const POS_KEY = 'pos';
+  const MODES = [['system', 'Use device theme'], ['light', 'Light'], ['dark', 'Dark']];
+  const darkMedia = matchMedia('(prefers-color-scheme: dark)');
+  const validTheme = v => MODES.some(([k]) => k === v) ? v : 'system';
+  const validPos = p => p && Number.isFinite(p.x) && Number.isFinite(p.y) ? { x: p.x, y: p.y } : null;
 
-  // Keep static and overlay colors by default for artwork and video controls.
-  const lightTokens = {
-    '--ytmusic-background': '#fff',
-    '--ytmusic-brand-background-solid': '#fff',
-    '--ytmusic-general-background-a': '#f5f5f5',
-    '--ytmusic-general-background-c': '#fff',
-    '--ytmusic-nav-bar': '#fff',
-    '--ytmusic-text-primary': '#0f0f0f',
-    '--ytmusic-text-secondary': '#606060',
-    '--ytmusic-text-disabled': '#909090',
-    '--ytmusic-text-primary-inverse': '#fff',
-    '--ytmusic-wordmark-text': '#0f0f0f',
-    '--ytmusic-call-to-action': '#065fd4',
-    '--ytmusic-brand-link-text': '#c00',
-    '--ytmusic-icon-inactive': '#606060',
-    '--ytmusic-icon-disabled': '#909090',
-    '--ytmusic-inactive-tab': '#606060',
-    '--ytmusic-divider': '#dedede',
-    '--ytmusic-guide-divider': '#dedede',
-    '--ytmusic-color-close-button': '#606060',
-    '--ytmusic-color-input-border': '#ccc',
-    '--ytmusic-ten-percent-layer': 'rgba(0,0,0,.08)',
-    '--ytmusic-touch-response': '#0f0f0f',
-    '--ytmusic-menu-popup-background': '#fff',
-    '--ytmusic-dialog-background-color': '#fff',
-    '--ytmusic-dropdown-background': '#fff',
-    '--ytmusic-dropdown-item-hover-background': '#eee',
-    '--ytmusic-menu-item-focus-background-color': '#eee',
-    '--ytmusic-menu-renderer-button-hover-background': '#eee',
-    '--ytmusic-search-background': '#fff',
-    '--ytmusic-search-bar-background-bauhaus': '#f2f2f2',
-    '--ytmusic-search-box-text-secondary': '#606060',
-    '--ytmusic-search-suggestion-text-secondary': '#606060',
-    '--ytmusic-search-suggestion-focus-active-background': '#eee',
-    '--ytmusic-player-page-background': '#fff',
-    '--ytmusic-player-bar-background': '#f9f9f9',
-    '--ytmusic-player-bar-ink-color': '#606060',
-    '--ytmusic-player-bar-container-color': '#ddd',
-    '--ytmusic-player-bar-disabled-secondary-color': '#909090',
-    '--ytmusic-player-bar-repeat-disabled': '#909090',
-    '--ytmusic-player-controls-button-disabled': '#909090',
-    '--ytmusic-player-page-tab-text-color': '#606060',
-    '--ytmusic-player-page-tab-disabled-text-color': '#909090',
-    '--ytmusic-player-page-top-bar-border-color': '#ddd',
-    '--ytmusic-progress-container': '#ddd',
-    '--ytmusic-play-pause-button-background': '#0f0f0f',
-    '--ytmusic-av-toggle-background': '#eee',
-    '--ytmusic-av-toggle-inactive-text-color': '#606060',
-    '--ytmusic-av-toggle-disabled-text-color': '#909090',
-    '--ytmusic-av-toggle-ui-fixes-disabled-text-color': '#909090',
-    '--ytmusic-badge-chip-background': '#eee',
-    '--ytmusic-badge-chip-inactive-hover': '#ddd',
-    '--ytmusic-explore-chip-background': '#f2f2f2',
-    '--ytmusic-chip-cloud-chip-renderer-focus-background': '#ddd',
-    '--ytmusic-chip-cloud-chip-renderer-selected-focus-background': '#333',
-    '--ytmusic-toggle-button-chip-active-background': '#0f0f0f',
-    '--ytmusic-responsive-list-item-checked-background-bauhaus': '#ddd',
-    '--ytmusic-card-shelf-renderer-undercards-background': '#f5f5f5',
-    '--ytmusic-horizontal-action-card-background': '#f5f5f5',
-    '--ytmusic-footer-background': '#f5f5f5',
-    '--ytmusic-tabs-stuck-background': '#fff',
-    '--ytmusic-settings-page-category-selected-background': '#ddd',
-    '--ytmusic-settings-page-category-focus-background': '#eee',
-    '--ytmusic-setting-single-option-menu-dropdown-background': '#f5f5f5',
-    '--ytmusic-alert-with-actions-background': '#f5f5f5',
-    '--ytmusic-alert-with-actions-header-text': '#0f0f0f',
-    '--ytmusic-multiselect-form-footer-background': '#f5f5f5',
-    '--ytmusic-multiselect-form-item-hover-background-color': '#eee',
-    '--ytmusic-multiselect-form-item-focus-background-color': '#eee',
-    '--ytmusic-guide-signin-promo-text-secondary': '#606060',
-    '--yt-primary-text-color': '#0f0f0f',
-    '--paper-dialog-background-color': '#fff',
-    '--paper-menu-background-color': '#fff',
-    '--paper-menu-color': '#0f0f0f',
-    '--paper-menu-disabled-color': '#909090',
-    '--paper-listbox-background-color': '#fff',
-    '--ytd-searchbox-background': '#fff',
-    '--ytd-searchbox-text-color': '#0f0f0f',
-    '--yt-spec-text-primary': '#0f0f0f',
-    '--yt-spec-text-secondary': '#606060',
-    '--yt-spec-base-background': '#fff',
-    '--yt-spec-raised-background': '#fff',
-    '--yt-spec-menu-background': '#fff',
-    '--yt-sys-color-baseline--base-background': '#fff',
-    '--yt-sys-color-baseline--raised-background': '#fff',
-    '--yt-sys-color-baseline--menu-background': '#fff',
-    '--yt-sys-color-baseline--text-primary': '#0f0f0f',
-    '--yt-sys-color-baseline--text-secondary': '#606060',
-    '--yt-sys-color-baseline--text-disabled': '#909090',
-    '--yt-sys-color-baseline--text-primary-inverse': '#fff',
-    '--yt-sys-color-baseline--inverted-background': '#0f0f0f',
-    '--yt-sys-color-baseline--solid-background': '#eee',
-    '--yt-sys-color-baseline--additive-background': 'rgba(0,0,0,.05)',
-    '--yt-sys-color-baseline--tonal-background': 'rgba(0,0,0,.05)',
-    '--yt-sys-color-baseline--button-chip-background-hover': '#ddd',
-    '--yt-sys-color-baseline--wordmark-text': '#0f0f0f',
-  };
-  const declarations = Object.entries(lightTokens)
-    .map(([name, value]) => `${name}:${value} !important;`).join('\n');
+  let pref = validTheme(GM_getValue(THEME_KEY, 'system'));
+  let pos = validPos(GM_getValue(POS_KEY, null));
+  let hidden = false;
+  let queued = false;
+  let controls, select, playerBtn, statusEl, layout, layoutObs;
+
+  // Flip base --ytmusic-* primitives (cascading to ~200 tokens), keep artwork overlays
+  // readable, and cover hardcoded/Paper tokens. :root[data-ytmap-theme] beats html rules.
+  const lightVars = [
+    ['#fff', 'color-black1 color-black4 opalescence-dark-grey background overlay-text-primary static-brand-white two-row-item-corner-thumbnail-border-color --paper-dialog-background-color --paper-menu-background-color'],
+    ['#f9f9f9', 'player-bar-background'],
+    ['#f5f5f5', 'color-black2 card-shelf-renderer-undercards-background'],
+    ['#eee', 'dropdown-item-hover-background av-toggle-background settings-page-category-focus-background'],
+    ['#e5e5e5', 'white-5'], ['#ccc', 'color-input-border'], ['#333', 'chip-cloud-chip-renderer-selected-focus-background'],
+    ['#909090', 'color-grey4 color-grey5 av-toggle-ui-fixes-disabled-text-color'],
+    ['#606060', 'color-grey2 color-grey3 color-white1-alpha50 color-white1-alpha70 overlay-text-secondary inline-badge-color'],
+    ['#212121', 'static-brand-black'], ['#000', 'player-background'], ['#065fd4', 'call-to-action'],
+    ['#0f0f0f', 'color-white1 text-primary --paper-menu-color'],
+    ['#00000014', 'color-white1-alpha10'], ['#0000001a', 'color-white1-alpha15'],
+    ['#00000026', 'color-white1-alpha20'], ['#00000038', 'color-white1-alpha30'],
+    ['#fff2', 'overlay-button-secondary'], ['#fff5', 'overlay-text-disabled overlay-button-primary immersive-carousel-button-border'],
+  ].flatMap(([v, ks]) => ks.split(' ').map(k => `${k.startsWith('--') ? k : `--ytmusic-${k}`}:${v};`)).join('');
+
   const style = document.createElement('style');
   style.id = 'ytmap-styles';
   style.textContent = `
-    html[data-ytmap-theme="light"],
-    html[data-ytmap-theme="light"] body,
-    html[data-ytmap-theme="light"] ytmusic-app,
-    html[data-ytmap-theme="light"] ytmusic-popup-container { ${declarations} }
-    html[data-ytmap-theme="light"] { color-scheme: light; background: #fff; }
-    html[data-ytmap-theme="dark"] { color-scheme: dark; }
-    html[data-ytmap-theme="light"] body { background: #fff; color: #0f0f0f; }
-    html[data-ytmap-theme="light"] #background.ytmusic-app,
-    html[data-ytmap-theme="light"] #nav-bar-background.ytmusic-app-layout,
-    html[data-ytmap-theme="light"] #mini-guide-background.ytmusic-app-layout,
-    html[data-ytmap-theme="light"] #guide-wrapper.ytmusic-app,
-    html[data-ytmap-theme="light"] ytmusic-player-page #background {
-      background: #fff !important;
-    }
-    html[data-ytmap-theme="light"] ytmusic-browse-response > #background {
-      opacity: 0 !important;
-    }
-    html[data-ytmap-theme="light"] .background-gradient.ytmusic-browse-response {
-      background: none !important;
-    }
-    html[data-ytmap-theme="light"] ytmusic-logo img.logo {
-      filter: brightness(0);
-    }
-    html[data-ytmap-theme="light"] ytmusic-logo picture { position: relative; display: block; }
-    /* Restore the original red icon over the black wordmark, using the site's
-       own already-loaded logo asset. */
-    html[data-ytmap-theme="light"] ytmusic-logo picture::after {
-      content: ''; position: absolute; inset: 0 auto 0 0; width: 24px;
-      background: url('/img/on_platform_logo_dark.svg') left center / auto 100% no-repeat;
-      pointer-events: none;
-    }
-    html[data-ytmap-theme="light"] ytmusic-nav-bar #guide-button,
-    html[data-ytmap-theme="light"] ytmusic-carousel-shelf-renderer #previous-button,
-    html[data-ytmap-theme="light"] ytmusic-carousel-shelf-renderer #next-button {
-      color: #0f0f0f !important; border-color: #ccc !important;
-    }
-    html[data-ytmap-theme="light"] ytmusic-guide-signin-promo-renderer button {
-      color: #065fd4 !important; border-color: #ccc !important;
-    }
-    /* These components also use overlay tokens for metadata on flat surfaces. */
-    html[data-ytmap-theme="light"] :is(ytmusic-guide-renderer, ytmusic-responsive-list-item-renderer,
-      ytmusic-responsive-header-renderer, ytmusic-detail-header-renderer,
-      ytmusic-description-shelf-renderer, ytmusic-immersive-header-renderer, ytmusic-player-bar) {
-      --ytmusic-overlay-text-secondary: var(--ytmusic-text-secondary);
-      --ytmusic-inline-badge-color: var(--ytmusic-text-secondary);
-    }
-    html[data-ytmap-theme="light"] .index.ytmusic-responsive-list-item-renderer {
-      color: var(--ytmusic-text-secondary);
-    }
-    /* The featured search result keeps its artwork backdrop. Its recommendations
-       use the light surface and the normal list-row colors. */
-    html[data-ytmap-theme="light"] .card-container.ytmusic-card-shelf-renderer {
-      background-color: #202020;
-    }
-    html[data-ytmap-theme="light"] .immersive-background.ytmusic-card-shelf-renderer::before {
-      background-image: linear-gradient(#000c, #000 87%);
-    }
-    html[data-ytmap-theme="light"] .card-content-container.ytmusic-card-shelf-renderer {
-      --ytmusic-text-primary: #f1f1f1;
-      --ytmusic-overlay-text-secondary: #ddd;
-    }
-    html[data-ytmap-theme="light"] .card-content-container.ytmusic-card-shelf-renderer .undercards-container-text {
-      color: var(--ytmusic-overlay-text-secondary);
-    }
-    html[data-ytmap-theme="light"] ytmusic-card-shelf-renderer #undercards
-      ytmusic-message-renderer[render-style="RENDER_STYLE_SIMPLE_HEADER"] .text {
-      color: var(--ytmusic-text-secondary);
-    }
-    /* The artist banner's top padding is the space reserved for the fade. */
-    html[data-ytmap-theme="light"] .image.ytmusic-immersive-header-renderer ~ .content-container-wrapper
-      .gradient-container.ytmusic-immersive-header-renderer {
-      background-image: linear-gradient(transparent,
-        var(--ytmusic-background) var(--ytmusic-immersive-header-gradient-padding-top, 60px));
-    }
-    html[data-ytmap-theme="light"] ytmusic-immersive-header-renderer ytmusic-subscribe-button-renderer {
-      --ytmusic-subscribe-button-color: #b51237;
-      --ytmusic-subscribe-button-outline-color: var(--ytmusic-subscribe-button-color);
-    }
-    html[data-ytmap-theme="light"] ytmusic-immersive-header-renderer ytmusic-subscribe-button-renderer[is-subscribed] {
-      --ytmusic-subscribe-button-color: var(--ytmusic-text-secondary);
-    }
-    html[data-ytmap-theme="light"] .more-button.ytmusic-shelf-renderer
-      :is(.ytSpecButtonShapeNextMono.ytSpecButtonShapeNextOutline,
-      .yt-spec-button-shape-next--mono.yt-spec-button-shape-next--outline) {
-      color: var(--ytmusic-text-primary) !important;
-      border-color: #767676 !important;
-    }
-    html[data-ytmap-theme="light"] :is(.subtitle, .third-title).ytmusic-two-row-item-renderer {
-      color: #606060 !important;
-      --yt-endpoint-color: #606060;
-      --yt-endpoint-hover-color: #0f0f0f;
-      --yt-endpoint-visited-color: #606060;
-    }
-    html[data-ytmap-theme="light"] ytmusic-player-bar .byline {
-      color: var(--ytmusic-text-secondary) !important;
-    }
-    /* The formatted-string component sets its own endpoint colors. */
-    html[data-ytmap-theme="light"] ytmusic-player-bar .byline a {
-      color: var(--ytmusic-text-secondary) !important;
-    }
-    html[data-ytmap-theme="light"] ytmusic-player-bar .byline a:is(:hover, :focus-visible) {
-      color: var(--ytmusic-text-primary) !important;
-      text-decoration: underline;
-    }
-    html[data-ytmap-theme="light"] ytmusic-guide-renderer
-      :is(.ytSpecButtonShapeNextMono.ytSpecButtonShapeNextTonal,
-      .yt-spec-button-shape-next--mono.yt-spec-button-shape-next--tonal):not(:disabled, [aria-disabled="true"]) {
-      color: var(--ytmusic-text-primary) !important;
-      background-color: #eee !important;
-    }
-    html[data-ytmap-theme="light"] ytmusic-guide-renderer
-      :is(.ytSpecButtonShapeNextMono.ytSpecButtonShapeNextTonal,
-      .yt-spec-button-shape-next--mono.yt-spec-button-shape-next--tonal):not(:disabled, [aria-disabled="true"]):is(:hover, :focus-visible) {
-      background-color: #ddd !important;
-    }
-    html[data-ytmap-theme="light"] ytmusic-player-queue-item:is(
-      [play-button-state="loading"], [play-button-state="paused"], [play-button-state="playing"]) {
-      background-color: var(--ytmusic-ten-percent-layer);
-    }
-    html[data-ytmap-theme="light"] ytmusic-player-queue-item:is(
-      [play-button-state="loading"], [play-button-state="paused"], [play-button-state="playing"]) .thumbnail-overlay {
-      background-color: #000a;
-    }
-    html[data-ytmap-theme="light"] :is(ytmusic-player-queue-item, ytmusic-responsive-list-item-renderer)
-      .ytmusic-reorder-handle {
-      color: var(--ytmusic-text-secondary);
-    }
-    html[data-ytmap-theme="light"] :is(ytmusic-nav-bar, ytmusic-player-bar,
-      ytmusic-popup-container, ytmusic-guide-renderer, ytmusic-responsive-header-renderer,
-      ytmusic-immersive-header-renderer .actions,
-      ytmusic-search-page ytmusic-message-renderer[render-style="RENDER_STYLE_PANEL"])
-      :is(.ytSpecButtonShapeNextMono.ytSpecButtonShapeNextText,
-      .yt-spec-button-shape-next--mono.yt-spec-button-shape-next--text) {
-      color: #0f0f0f !important;
-    }
-    /* Keep the media mounted and override explicit visibility on its descendants. */
-    html[data-ytmap-player-hidden] ytmusic-player-page #main-panel :is(ytmusic-player, #av-id),
-    html[data-ytmap-player-hidden] ytmusic-player-page #main-panel :is(ytmusic-player, #av-id) * {
-      visibility: hidden !important;
-      pointer-events: none !important;
-    }
-    #ytmap-controls {
-      position: fixed; inset-inline-end: 16px; bottom: 16px; z-index: 10000;
-      display: flex; align-items: center; gap: 10px; padding: 8px 10px;
-      max-width: calc(100vw - 32px); box-sizing: border-box;
-      border: 1px solid #555; border-radius: 12px;
-      background: #212121; color: #f1f1f1;
-      box-shadow: 0 2px 12px #0003; font: 13px/1.4 Arial, sans-serif;
-    }
-    #ytmap-controls[data-player-active] {
-      bottom: calc(var(--ytmusic-player-bar-height, 72px) + 16px);
-    }
-    #ytmap-controls label { display: flex; align-items: center; gap: 6px; }
-    #ytmap-controls select, #ytmap-controls button {
-      font: inherit; color: inherit; background: #303030;
-      border: 1px solid #777; border-radius: 6px; padding: 6px 8px;
-      cursor: pointer; min-height: 34px;
-    }
-    #ytmap-controls button:disabled { opacity: .5; cursor: default; }
-    #ytmap-controls :is(button, select):focus-visible { outline: 2px solid #3ea6ff; outline-offset: 2px; }
-    html[data-ytmap-theme="light"] #ytmap-controls {
-      color: #0f0f0f; background: #fff; border-color: #ccc;
-    }
-    html[data-ytmap-theme="light"] #ytmap-controls :is(button, select) {
-      background: #f5f5f5; border-color: #bbb;
-    }
-    #ytmap-status { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
-    @media (max-width: 480px) {
-      #ytmap-controls { gap: 6px; inset-inline-end: 8px; max-width: calc(100vw - 16px); }
-      #ytmap-controls .ytmap-label { display: none; }
-    }
-  `;
+html[data-ytmap-theme="dark"] { color-scheme: dark; }
+html:root[data-ytmap-theme="light"] {
+  ${lightVars}
+  color-scheme: light; background: #fff;
+  body { background: #fff; color: #0f0f0f; }
+  :is(#background.ytmusic-app, #nav-bar-background, #mini-guide-background, #guide-wrapper, ytmusic-player-page #background) { background: #fff !important; }
+  ytmusic-browse-response { > #background { opacity: 0 !important; } .background-gradient { background: none !important; } }
+  ytmusic-logo {
+    img.logo { filter: brightness(0); }
+    picture { position: relative; display: block;
+      &::after { content: ''; position: absolute; inset: 0 auto 0 0; width: 24px; pointer-events: none;
+        background: url('/img/on_platform_logo_dark.svg') left/auto 100% no-repeat; } }
+  }
+  :is(ytmusic-player, .thumbnail-overlay) { --ytmusic-overlay-text-secondary: #fffb; }
+  ytmusic-nav-bar #guide-button, ytmusic-carousel-shelf-renderer :is(#previous-button, #next-button) { color: #0f0f0f !important; border-color: #ccc !important; }
+  ytmusic-guide-signin-promo-renderer button { color: #065fd4 !important; border-color: #ccc !important; }
+  .index.ytmusic-responsive-list-item-renderer, .ytmusic-reorder-handle { color: #606060; }
+  ytmusic-card-shelf-renderer {
+    .card-container { background: #202020; }
+    .immersive-background::before { background-image: linear-gradient(#000c, #000 87%); }
+    .card-content-container { --ytmusic-text-primary: #f1f1f1; --ytmusic-overlay-text-secondary: #ddd; .undercards-container-text { color: #ddd; } }
+    #undercards ytmusic-message-renderer[render-style="RENDER_STYLE_SIMPLE_HEADER"] .text { color: #606060; }
+  }
+  ytmusic-immersive-header-renderer {
+    .image ~ .content-container-wrapper .gradient-container {
+      background-image: linear-gradient(transparent, #fff var(--ytmusic-immersive-header-gradient-padding-top, 60px)); }
+    ytmusic-subscribe-button-renderer { --ytmusic-subscribe-button-color: #b51237; --ytmusic-subscribe-button-outline-color: #b51237;
+      &[is-subscribed] { --ytmusic-subscribe-button-color: #606060; } }
+  }
+  :is(.subtitle, .third-title).ytmusic-two-row-item-renderer {
+    color: #606060 !important; --yt-endpoint-color: #606060; --yt-endpoint-hover-color: #0f0f0f; --yt-endpoint-visited-color: #606060; }
+  ytmusic-player-bar .byline { color: #606060 !important;
+    a { color: #606060 !important; &:is(:hover, :focus-visible) { color: #0f0f0f !important; text-decoration: underline; } } }
+  ytmusic-player-queue-item:is([play-button-state="loading"], [play-button-state="paused"], [play-button-state="playing"]) {
+    background: #00000014; .thumbnail-overlay { background: #000a; } }
+  .more-button.ytmusic-shelf-renderer .ytSpecButtonShapeNextMono.ytSpecButtonShapeNextOutline { color: #0f0f0f !important; border-color: #767676 !important; }
+  ytmusic-guide-renderer .ytSpecButtonShapeNextMono.ytSpecButtonShapeNextTonal:not(:disabled, [aria-disabled="true"]) {
+    color: #0f0f0f !important; background: #eee !important; &:is(:hover, :focus-visible) { background: #ddd !important; } }
+  .ytSpecButtonShapeNextMono.ytSpecButtonShapeNextText { color: #0f0f0f !important; }
+  .card-content-container .ytSpecButtonShapeNextMono.ytSpecButtonShapeNextText { color: #f1f1f1 !important; }
+  #ytmap-controls { --bg: #fffffff0; --fg: #0f0f0f; --bd: #d0d0d0; --btn: #f2f2f2; --btn-bd: #c8c8c8; }
+}
+html:root[data-ytmap-player-hidden] {
+  ytmusic-player-page #main-panel {
+    position: fixed; inset: 0 auto auto 0; width: 1px; height: 1px; margin: 0; padding: 0;
+    overflow: hidden; clip-path: inset(50%); opacity: 0; visibility: hidden; pointer-events: none; }
+  ytmusic-player-page #side-panel { width: 100%; max-width: 880px; margin: 0 auto; }
+  ytmusic-player-page #main-panel :is(ytmusic-player, video, #av-id) { visibility: hidden !important; opacity: 0 !important; pointer-events: none !important; }
+}
+#ytmap-controls {
+  --bg: #212121e6; --fg: #f1f1f1; --bd: #444; --btn: #333; --btn-bd: #555;
+  position: fixed; inset-inline-end: 16px; bottom: 16px; z-index: 10000; display: flex; align-items: center; gap: 8px;
+  padding: 6px 8px; max-width: calc(100vw - 32px); border: 1px solid var(--bd); border-radius: 999px;
+  background: var(--bg); color: var(--fg); backdrop-filter: blur(8px); box-shadow: 0 4px 16px #0004;
+  font: 13px/1.3 Roboto, Arial, sans-serif; cursor: grab; touch-action: none; user-select: none;
+  &[data-player-active] { bottom: calc(var(--ytmusic-player-bar-height, 72px) + 16px); }
+  &[data-moved] { inset-inline-end: auto; bottom: auto; }
+  &[data-dragging] { cursor: grabbing; }
+  .ytmap-grip { padding: 0 2px 0 4px; opacity: .55; letter-spacing: -2px; font-weight: 700; }
+  label { display: flex; align-items: center; gap: 6px; cursor: inherit; }
+  :is(select, button) { font: inherit; color: inherit; background: var(--btn); border: 1px solid var(--btn-bd); border-radius: 999px; padding: 5px 10px; cursor: pointer; min-height: 32px; }
+  button:disabled { opacity: .45; cursor: default; }
+  :is(button, select):focus-visible { outline: 2px solid #3ea6ff; outline-offset: 2px; }
+}
+#ytmap-status { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+@media (max-width: 480px) {
+  #ytmap-controls { gap: 6px; inset-inline-end: 8px; max-width: calc(100vw - 16px); .ytmap-label { display: none; } }
+}`;
   root.append(style);
 
-  function applyTheme() {
-    root.setAttribute('data-ytmap-theme', preference === 'system'
-      ? (deviceTheme.matches ? 'dark' : 'light') : preference);
-    if (appearance) appearance.value = preference;
+  const el = (tag, props, ...kids) => { const n = Object.assign(document.createElement(tag), props); n.append(...kids); return n; };
+
+  function setTheme(val, save = false) {
+    if (val !== undefined) pref = validTheme(val);
+    if (save) GM_setValue(THEME_KEY, pref);
+    const resolved = pref === 'system' ? (darkMedia.matches ? 'dark' : 'light') : pref;
+    root.setAttribute('data-ytmap-theme', resolved);
+    if (resolved === 'dark') root.setAttribute('dark', 'true');
+    else root.removeAttribute('dark');
+    if (select) select.value = pref;
   }
 
-  function chooseTheme(value) {
-    preference = validTheme(value);
-    GM_setValue(themeKey, preference);
-    applyTheme();
+  function applyPos(next, save = false) {
+    pos = validPos(next);
+    if (save) GM_setValue(POS_KEY, pos);
+    if (!controls) return;
+    if (!pos) {
+      controls.removeAttribute('data-moved');
+      controls.style.left = controls.style.top = '';
+      return;
+    }
+    const maxX = Math.max(8, innerWidth - controls.offsetWidth - 8);
+    const maxY = Math.max(8, innerHeight - controls.offsetHeight - 8);
+    const x = Math.round(Math.min(Math.max(8, pos.x), maxX));
+    const y = Math.round(Math.min(Math.max(8, pos.y), maxY));
+    controls.setAttribute('data-moved', '');
+    controls.style.left = `${x}px`;
+    controls.style.top = `${y}px`;
+    pos = { x, y };
   }
 
   async function togglePlayer() {
-    playerHidden = !playerHidden;
-    // Leave the fullscreen top layer so the playback bar is accessible again.
-    if (playerHidden && document.fullscreenElement?.closest('ytmusic-player-page')) {
-      try { await document.exitFullscreen(); } catch { /* Continue hiding. */ }
+    hidden = !hidden;
+    if (hidden && document.fullscreenElement?.closest('ytmusic-player-page')) {
+      try { await document.exitFullscreen(); } catch {}
     }
-    root.toggleAttribute('data-ytmap-player-hidden', playerHidden);
-    status.textContent = playerHidden ? 'Video or cover hidden.' : 'Video or cover restored.';
+    root.toggleAttribute('data-ytmap-player-hidden', hidden);
+    statusEl.textContent = hidden ? 'Video or cover hidden.' : 'Video or cover restored.';
     refresh();
-    playerButton.focus();
+    playerBtn.focus();
   }
+
+  const queueRefresh = () => { if (!queued) { queued = true; requestAnimationFrame(refresh); } };
 
   function refresh() {
-    refreshQueued = false;
+    queued = false;
     if (!document.body) return;
-    // Keep recovery controls reachable even when native fullscreen is entered.
     const mount = document.fullscreenElement || document.body;
     if (controls.parentNode !== mount) mount.append(controls);
-    const layout = document.querySelector('ytmusic-app-layout');
-    const nativeState = layout?.getAttribute('player-ui-state');
-    const hasPlayer = !!layout && (layout.hasAttribute('player-visible') ||
-      (!!nativeState && nativeState !== 'INACTIVE'));
-    controls.toggleAttribute('data-player-active', hasPlayer);
-    playerButton.disabled = !playerHidden && !hasPlayer;
-    const label = playerHidden ? 'Reopen player' : 'Hide player';
-    if (playerButton.textContent !== label) playerButton.textContent = label;
-    playerButton.setAttribute('aria-expanded', String(!playerHidden));
-    playerButton.title = playerHidden ? 'Restore the center video or cover'
-      : 'Hide the center video or cover while playback continues';
-  }
-
-  function scheduleRefresh() {
-    if (refreshQueued) return;
-    refreshQueued = true;
-    requestAnimationFrame(refresh);
-  }
-
-  function startControls() {
-    controls = document.createElement('div');
-    controls.id = 'ytmap-controls';
-    controls.setAttribute('role', 'group');
-    controls.setAttribute('aria-label', 'YouTube Music appearance and player');
-    const label = document.createElement('label');
-    const caption = document.createElement('span');
-    caption.className = 'ytmap-label';
-    caption.textContent = 'Appearance';
-    appearance = document.createElement('select');
-    appearance.id = 'ytmap-appearance';
-    appearance.setAttribute('aria-label', 'Appearance');
-    for (const [value, text] of [['system', 'Use device theme'], ['light', 'Light'], ['dark', 'Dark']]) {
-      const option = document.createElement('option');
-      option.value = value;
-      option.textContent = text;
-      appearance.append(option);
+    if (!layout?.isConnected) {
+      layout = document.querySelector('ytmusic-app-layout');
+      if (layout) {
+        layoutObs?.disconnect();
+        layoutObs = new MutationObserver(queueRefresh);
+        layoutObs.observe(layout, { attributes: true, attributeFilter: ['player-ui-state', 'player-visible'] });
+      }
     }
-    appearance.value = preference;
-    appearance.addEventListener('change', () => chooseTheme(appearance.value));
-    label.append(caption, appearance);
-    playerButton = document.createElement('button');
-    playerButton.type = 'button';
-    playerButton.id = 'ytmap-player-toggle';
-    playerButton.addEventListener('click', togglePlayer);
-    status = document.createElement('span');
-    status.id = 'ytmap-status';
-    status.setAttribute('role', 'status');
-    controls.append(label, playerButton, status);
-    refresh();
-    // Only structural and player-state changes matter. Ignore style mutations
-    // generated by playback/progress animations, and our own control updates.
-    new MutationObserver(records => {
-      if (records.some(record => !controls.contains(record.target))) scheduleRefresh();
-    }).observe(document.body, {
-      childList: true, subtree: true, attributes: true,
-      attributeFilter: ['player-ui-state', 'player-visible', 'player-page-open'],
-    });
-    document.addEventListener('fullscreenchange', scheduleRefresh);
-    document.addEventListener('yt-navigate-finish', scheduleRefresh);
+    const state = layout?.getAttribute('player-ui-state');
+    const active = !!layout && (layout.hasAttribute('player-visible') || (!!state && state !== 'INACTIVE'));
+    controls.toggleAttribute('data-player-active', active);
+    playerBtn.disabled = !hidden && !active;
+    playerBtn.textContent = hidden ? 'Reopen player' : 'Hide player';
+    playerBtn.ariaExpanded = String(!hidden);
+    playerBtn.title = `${hidden ? 'Restore' : 'Hide'} video or cover (Alt+Shift+P)`;
+    if (pos) applyPos(pos);
   }
 
-  applyTheme();
-  deviceTheme.addEventListener('change', () => {
-    if (preference === 'system') applyTheme();
-  });
-  GM_addValueChangeListener(themeKey, (_key, _oldValue, value, remote) => {
-    if (!remote) return;
-    preference = validTheme(value);
-    applyTheme();
-  });
-  for (const [value, label] of [['light', 'Light'], ['dark', 'Dark'], ['system', 'Use device theme']]) {
-    GM_registerMenuCommand(`Appearance: ${label}`, () => chooseTheme(value));
+  function start() {
+    const grip = el('span', { className: 'ytmap-grip', textContent: '⋮⋮', ariaHidden: 'true', title: 'Drag to move (double-click to reset)' });
+    select = el('select', { id: 'ytmap-appearance', ariaLabel: 'Appearance', title: 'Appearance (Alt+Shift+T)', onchange: () => setTheme(select.value, true) },
+      ...MODES.map(([value, textContent]) => el('option', { value, textContent })));
+    select.value = pref;
+    playerBtn = el('button', { type: 'button', id: 'ytmap-player-toggle', onclick: togglePlayer });
+    statusEl = el('span', { id: 'ytmap-status', role: 'status' });
+    controls = el('div', { id: 'ytmap-controls', role: 'group', ariaLabel: 'YouTube Music appearance and player' },
+      grip, el('label', {}, el('span', { className: 'ytmap-label', textContent: 'Appearance' }), select), playerBtn, statusEl);
+
+    let drag = null;
+    controls.addEventListener('pointerdown', e => {
+      if (e.button !== 0 || e.target.closest('select,button')) return;
+      e.preventDefault();
+      const r = controls.getBoundingClientRect();
+      drag = { id: e.pointerId, ox: e.clientX - r.left, oy: e.clientY - r.top, moved: false };
+      controls.setAttribute('data-dragging', '');
+      try { controls.setPointerCapture(e.pointerId); } catch {}
+    });
+    controls.addEventListener('pointermove', e => {
+      if (!drag || e.pointerId !== drag.id) return;
+      drag.moved = true;
+      applyPos({ x: e.clientX - drag.ox, y: e.clientY - drag.oy });
+    });
+    const endDrag = e => {
+      if (!drag || e.pointerId !== drag.id) return;
+      const moved = drag.moved;
+      drag = null;
+      controls.removeAttribute('data-dragging');
+      try { controls.releasePointerCapture(e.pointerId); } catch {}
+      if (moved && pos) applyPos(pos, true);
+    };
+    controls.addEventListener('pointerup', endDrag);
+    controls.addEventListener('pointercancel', endDrag);
+    controls.addEventListener('dblclick', e => { if (!e.target.closest('select,button')) applyPos(null, true); });
+
+    setTheme();
+    refresh();
+    // Observe only direct body children and ytmusic-app-layout attributes (never full SPA subtree).
+    new MutationObserver(queueRefresh).observe(document.body, { childList: true });
+    document.addEventListener('fullscreenchange', queueRefresh);
+    document.addEventListener('yt-navigate-finish', queueRefresh);
+    addEventListener('resize', () => { if (pos) queueRefresh(); });
+    addEventListener('keydown', e => {
+      if (!e.altKey || !e.shiftKey || e.ctrlKey || e.metaKey || e.repeat || e.target?.closest?.('input,textarea,select,[contenteditable]')) return;
+      const k = e.key.toLowerCase();
+      if (k === 't') { e.preventDefault(); setTheme(MODES[(MODES.findIndex(([m]) => m === pref) + 1) % 3][0], true); }
+      else if (k === 'p' && !playerBtn.disabled) { e.preventDefault(); togglePlayer(); }
+    });
   }
-  GM_registerMenuCommand('Hide / reopen player (keep playback)', () => {
-    if (playerButton && !playerButton.disabled) togglePlayer();
-  });
-  if (document.body) startControls();
-  else document.addEventListener('DOMContentLoaded', startControls, { once: true });
+
+  setTheme();
+  darkMedia.addEventListener('change', () => { if (pref === 'system') setTheme(); });
+  GM_addValueChangeListener(THEME_KEY, (_k, _o, v, remote) => { if (remote) setTheme(v); });
+  GM_addValueChangeListener(POS_KEY, (_k, _o, v, remote) => { if (remote) applyPos(v); });
+  for (const [val, label] of MODES) GM_registerMenuCommand(`Appearance: ${label}`, () => setTheme(val, true));
+  GM_registerMenuCommand('Hide / reopen player (keep playback)', () => { if (playerBtn && !playerBtn.disabled) togglePlayer(); });
+  GM_registerMenuCommand('Reset controls position', () => applyPos(null, true));
+  if (document.body) start();
+  else document.addEventListener('DOMContentLoaded', start, { once: true });
 })();
