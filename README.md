@@ -14,9 +14,9 @@ On YouTube Music, it allows you to:
 
 ## Demo
 
-[![YouTube Music demo 1](demo/yt-music-1.png)](demo/yt-music-1.png)
+[![YouTube Music demo 1](https://raw.githubusercontent.com/guojing0/yt-music-theme/main/demo/yt-music-1.png)](https://raw.githubusercontent.com/guojing0/yt-music-theme/main/demo/yt-music-1.png)
 
-[![YouTube Music demo 2](demo/yt-music-2.png)](demo/yt-music-2.png)
+[![YouTube Music demo 2](https://raw.githubusercontent.com/guojing0/yt-music-theme/main/demo/yt-music-2.png)](https://raw.githubusercontent.com/guojing0/yt-music-theme/main/demo/yt-music-2.png)
 
 ## Installation
 
